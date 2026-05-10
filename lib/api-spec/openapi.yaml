@@ -3,20 +3,38 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AgriMarket 2026 API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication operations
+  - name: products
+    description: Product operations
+  - name: categories
+    description: Category operations
+  - name: cart
+    description: Cart operations
+  - name: orders
+    description: Order operations
+  - name: schemes
+    description: Government scheme operations
+  - name: users
+    description: User management operations
+  - name: stats
+    description: Statistics and analytics
+  - name: openai
+    description: OpenAI AI chat and image operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +42,706 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # AUTH
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login (user/seller/admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register new user or seller
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Registration success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # CATEGORIES
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [categories]
+      summary: List all categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  # PRODUCTS
+  /products:
+    get:
+      operationId: listProducts
+      tags: [products]
+      summary: List all products with optional filtering
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: inStock
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sellerId
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Product"
+    post:
+      operationId: createProduct
+      tags: [products]
+      summary: Create a new product (seller only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /products/{id}:
+    get:
+      operationId: getProduct
+      tags: [products]
+      summary: Get a single product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Product details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateProduct
+      tags: [products]
+      summary: Update a product (seller/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductUpdate"
+      responses:
+        "200":
+          description: Updated product
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteProduct
+      tags: [products]
+      summary: Delete a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /products/{id}/price-history:
+    get:
+      operationId: getProductPriceHistory
+      tags: [products]
+      summary: Get price history and forecast for a product
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Price history and forecast
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PricePoint"
+
+  # CART
+  /cart:
+    get:
+      operationId: getCart
+      tags: [cart]
+      summary: Get current user's cart
+      responses:
+        "200":
+          description: Cart items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CartItem"
+    post:
+      operationId: addToCart
+      tags: [cart]
+      summary: Add item to cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartInput"
+      responses:
+        "201":
+          description: Added to cart
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartItem"
+    delete:
+      operationId: clearCart
+      tags: [cart]
+      summary: Clear the entire cart
+      responses:
+        "204":
+          description: Cart cleared
+
+  /cart/{id}:
+    patch:
+      operationId: updateCartItem
+      tags: [cart]
+      summary: Update cart item quantity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CartItemUpdate"
+      responses:
+        "200":
+          description: Updated cart item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CartItem"
+    delete:
+      operationId: removeFromCart
+      tags: [cart]
+      summary: Remove item from cart
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Removed
+
+  # ORDERS
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List orders (current user or all for admin)
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+    post:
+      operationId: createOrder
+      tags: [orders]
+      summary: Place an order from cart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Created order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get a single order with slip details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderWithItems"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /orders/{id}/status:
+    patch:
+      operationId: updateOrderStatus
+      tags: [orders]
+      summary: Update order status (seller/admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderStatusUpdate"
+      responses:
+        "200":
+          description: Updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+
+  # GOVERNMENT SCHEMES
+  /schemes:
+    get:
+      operationId: listSchemes
+      tags: [schemes]
+      summary: List all government schemes
+      responses:
+        "200":
+          description: List of schemes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scheme"
+    post:
+      operationId: createScheme
+      tags: [schemes]
+      summary: Add a government scheme (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeInput"
+      responses:
+        "201":
+          description: Created scheme
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scheme"
+
+  /schemes/{id}:
+    get:
+      operationId: getScheme
+      tags: [schemes]
+      summary: Get scheme details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Scheme details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scheme"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateScheme
+      tags: [schemes]
+      summary: Update a government scheme (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemeUpdate"
+      responses:
+        "200":
+          description: Updated scheme
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Scheme"
+    delete:
+      operationId: deleteScheme
+      tags: [schemes]
+      summary: Delete a government scheme (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # USERS (admin)
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      summary: List all users (admin)
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      tags: [users]
+      summary: Update user (admin or self)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # STATS
+  /stats/dashboard:
+    get:
+      operationId: getDashboardStats
+      tags: [stats]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /stats/seasonal-prices:
+    get:
+      operationId: getSeasonalPrices
+      tags: [stats]
+      summary: Get seasonal price overview for all products
+      responses:
+        "200":
+          description: Seasonal price data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SeasonalPrice"
+
+  # AI / OPENAI
+  /openai/conversations:
+    get:
+      operationId: listOpenaiConversations
+      tags: [openai]
+      summary: List all conversations
+      responses:
+        "200":
+          description: List of conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiConversation"
+    post:
+      operationId: createOpenaiConversation
+      tags: [openai]
+      summary: Create a new conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConversationInput"
+      responses:
+        "201":
+          description: Created conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversation"
+
+  /openai/conversations/{id}:
+    get:
+      operationId: getOpenaiConversation
+      tags: [openai]
+      summary: Get conversation with messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiConversationWithMessages"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiError"
+    delete:
+      operationId: deleteOpenaiConversation
+      tags: [openai]
+      summary: Delete a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /openai/conversations/{id}/messages:
+    get:
+      operationId: listOpenaiMessages
+      tags: [openai]
+      summary: List messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OpenaiMessage"
+    post:
+      operationId: sendOpenaiMessage
+      tags: [openai]
+      summary: Send a text message and receive streaming response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MessageInput"
+      responses:
+        "200":
+          description: SSE stream of assistant text chunks
+          content:
+            text/event-stream: {}
+
+  /openai/detect-disease:
+    post:
+      operationId: detectDisease
+      tags: [openai]
+      summary: Detect plant/crop disease from uploaded image (base64)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DiseaseDetectionInput"
+      responses:
+        "200":
+          description: Disease detection result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiseaseDetectionResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +752,772 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    # AUTH
+    LoginInput:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        role:
+          type: string
+          enum: [user, seller, admin]
+      required:
+        - email
+        - password
+        - role
+
+    RegisterInput:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        phone:
+          type: string
+        role:
+          type: string
+          enum: [user, seller]
+        address:
+          type: string
+      required:
+        - name
+        - email
+        - password
+        - role
+
+    AuthResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+      required:
+        - token
+        - user
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [user, seller, admin]
+        address:
+          type: ["string", "null"]
+        isApproved:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - email
+        - role
+        - isApproved
+        - createdAt
+
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        address:
+          type: string
+        isApproved:
+          type: boolean
+
+    # CATEGORY
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        icon:
+          type: string
+        description:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - slug
+        - icon
+
+    # PRODUCT
+    Product:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameHi:
+          type: ["string", "null"]
+        nameKn:
+          type: ["string", "null"]
+        nameTe:
+          type: ["string", "null"]
+        nameMl:
+          type: ["string", "null"]
+        nameTa:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        categoryId:
+          type: integer
+        categoryName:
+          type: ["string", "null"]
+        imageUrl:
+          type: string
+        currentPrice:
+          type: number
+        unit:
+          type: string
+        stock:
+          type: integer
+        stockStatus:
+          type: string
+          enum: [in_stock, limited, out_of_stock]
+        sellerId:
+          type: ["integer", "null"]
+        sellerName:
+          type: ["string", "null"]
+        season:
+          type: string
+          enum: [all, summer, rainy, winter]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - imageUrl
+        - currentPrice
+        - unit
+        - stock
+        - stockStatus
+        - season
+        - isActive
+        - createdAt
+        - categoryId
+
+    ProductInput:
+      type: object
+      properties:
+        name:
+          type: string
+        nameHi:
+          type: string
+        nameKn:
+          type: string
+        nameTe:
+          type: string
+        nameMl:
+          type: string
+        nameTa:
+          type: string
+        description:
+          type: string
+        categoryId:
+          type: integer
+        imageUrl:
+          type: string
+        currentPrice:
+          type: number
+        unit:
+          type: string
+        stock:
+          type: integer
+        season:
+          type: string
+          enum: [all, summer, rainy, winter]
+      required:
+        - name
+        - categoryId
+        - imageUrl
+        - currentPrice
+        - unit
+        - stock
+        - season
+
+    ProductUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        nameHi:
+          type: string
+        nameKn:
+          type: string
+        nameTe:
+          type: string
+        nameMl:
+          type: string
+        nameTa:
+          type: string
+        description:
+          type: string
+        imageUrl:
+          type: string
+        currentPrice:
+          type: number
+        unit:
+          type: string
+        stock:
+          type: integer
+        stockStatus:
+          type: string
+          enum: [in_stock, limited, out_of_stock]
+        season:
+          type: string
+          enum: [all, summer, rainy, winter]
+        isActive:
+          type: boolean
+
+    PricePoint:
+      type: object
+      properties:
+        date:
+          type: string
+        price:
+          type: number
+        type:
+          type: string
+          enum: [historical, today, forecast]
+      required:
+        - date
+        - price
+        - type
+
+    # CART
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        productImage:
+          type: string
+        price:
+          type: number
+        quantity:
+          type: integer
+        unit:
+          type: string
+        subtotal:
+          type: number
+      required:
+        - id
+        - productId
+        - productName
+        - productImage
+        - price
+        - quantity
+        - unit
+        - subtotal
+
+    CartInput:
+      type: object
+      properties:
+        productId:
+          type: integer
+        quantity:
+          type: integer
+      required:
+        - productId
+        - quantity
+
+    CartItemUpdate:
+      type: object
+      properties:
+        quantity:
+          type: integer
+      required:
+        - quantity
+
+    # ORDERS
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: ["string", "null"]
+        totalAmount:
+          type: number
+        discount:
+          type: number
+        shippingFee:
+          type: number
+        finalAmount:
+          type: number
+        paymentMethod:
+          type: string
+          enum: [cod, online]
+        paymentStatus:
+          type: string
+          enum: [pending, paid, failed]
+        orderStatus:
+          type: string
+          enum: [placed, confirmed, shipped, delivered, cancelled]
+        address:
+          type: string
+        phone:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - userId
+        - totalAmount
+        - discount
+        - shippingFee
+        - finalAmount
+        - paymentMethod
+        - paymentStatus
+        - orderStatus
+        - address
+        - phone
+        - createdAt
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        productImage:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+        subtotal:
+          type: number
+        unit:
+          type: string
+      required:
+        - id
+        - productId
+        - productName
+        - productImage
+        - quantity
+        - price
+        - subtotal
+        - unit
+
+    OrderWithItems:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userName:
+          type: ["string", "null"]
+        totalAmount:
+          type: number
+        discount:
+          type: number
+        shippingFee:
+          type: number
+        finalAmount:
+          type: number
+        paymentMethod:
+          type: string
+          enum: [cod, online]
+        paymentStatus:
+          type: string
+          enum: [pending, paid, failed]
+        orderStatus:
+          type: string
+          enum: [placed, confirmed, shipped, delivered, cancelled]
+        address:
+          type: string
+        phone:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+      required:
+        - id
+        - userId
+        - totalAmount
+        - discount
+        - shippingFee
+        - finalAmount
+        - paymentMethod
+        - paymentStatus
+        - orderStatus
+        - address
+        - phone
+        - createdAt
+        - items
+
+    OrderInput:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          enum: [cod, online]
+        address:
+          type: string
+        phone:
+          type: string
+      required:
+        - paymentMethod
+        - address
+        - phone
+
+    OrderStatusUpdate:
+      type: object
+      properties:
+        orderStatus:
+          type: string
+          enum: [placed, confirmed, shipped, delivered, cancelled]
+        paymentStatus:
+          type: string
+          enum: [pending, paid, failed]
+      required:
+        - orderStatus
+
+    # GOVERNMENT SCHEMES
+    Scheme:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameHi:
+          type: ["string", "null"]
+        nameKn:
+          type: ["string", "null"]
+        description:
+          type: string
+        descriptionHi:
+          type: ["string", "null"]
+        descriptionKn:
+          type: ["string", "null"]
+        eligibility:
+          type: string
+        benefits:
+          type: string
+        helplineNumber:
+          type: string
+        website:
+          type: ["string", "null"]
+        applyLink:
+          type: ["string", "null"]
+        documentRequired:
+          type: string
+        ministry:
+          type: string
+        launchYear:
+          type: ["integer", "null"]
+        imageUrl:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - description
+        - eligibility
+        - benefits
+        - helplineNumber
+        - documentRequired
+        - ministry
+        - isActive
+        - createdAt
+
+    SchemeInput:
+      type: object
+      properties:
+        name:
+          type: string
+        nameHi:
+          type: string
+        nameKn:
+          type: string
+        description:
+          type: string
+        descriptionHi:
+          type: string
+        descriptionKn:
+          type: string
+        eligibility:
+          type: string
+        benefits:
+          type: string
+        helplineNumber:
+          type: string
+        website:
+          type: string
+        applyLink:
+          type: string
+        documentRequired:
+          type: string
+        ministry:
+          type: string
+        launchYear:
+          type: integer
+        imageUrl:
+          type: string
+      required:
+        - name
+        - description
+        - eligibility
+        - benefits
+        - helplineNumber
+        - documentRequired
+        - ministry
+
+    SchemeUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        eligibility:
+          type: string
+        benefits:
+          type: string
+        helplineNumber:
+          type: string
+        website:
+          type: string
+        applyLink:
+          type: string
+        documentRequired:
+          type: string
+        isActive:
+          type: boolean
+
+    # STATS
+    DashboardStats:
+      type: object
+      properties:
+        totalProducts:
+          type: integer
+        totalUsers:
+          type: integer
+        totalOrders:
+          type: integer
+        totalRevenue:
+          type: number
+        inStockProducts:
+          type: integer
+        outOfStockProducts:
+          type: integer
+        pendingOrders:
+          type: integer
+        todayOrders:
+          type: integer
+      required:
+        - totalProducts
+        - totalUsers
+        - totalOrders
+        - totalRevenue
+        - inStockProducts
+        - outOfStockProducts
+        - pendingOrders
+        - todayOrders
+
+    SeasonalPrice:
+      type: object
+      properties:
+        productId:
+          type: integer
+        productName:
+          type: string
+        category:
+          type: string
+        currentPrice:
+          type: number
+        season:
+          type: string
+        trend:
+          type: string
+          enum: [rising, falling, stable]
+        changePercent:
+          type: number
+      required:
+        - productId
+        - productName
+        - category
+        - currentPrice
+        - season
+        - trend
+        - changePercent
+
+    # OPENAI / AI
+    OpenaiConversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - title
+        - createdAt
+
+    OpenaiMessage:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - conversationId
+        - role
+        - content
+        - createdAt
+
+    ConversationInput:
+      type: object
+      properties:
+        title:
+          type: string
+      required:
+        - title
+
+    MessageInput:
+      type: object
+      properties:
+        content:
+          type: string
+        language:
+          type: string
+      required:
+        - content
+
+    OpenaiConversationWithMessages:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenaiMessage"
+      required:
+        - id
+        - title
+        - createdAt
+        - messages
+
+    OpenaiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    DiseaseDetectionInput:
+      type: object
+      properties:
+        imageBase64:
+          type: string
+          description: Base64 encoded image data
+        language:
+          type: string
+          description: Language code for response (en, hi, kn, te, ml, ta)
+      required:
+        - imageBase64
+
+    DiseaseDetectionResult:
+      type: object
+      properties:
+        detected:
+          type: string
+          description: What was detected (plant name, vegetable, fruit, leaf type)
+        isHealthy:
+          type: boolean
+        healthPercent:
+          type: number
+          description: Health percentage 0-100
+        condition:
+          type: string
+          description: Name of disease or condition
+        severity:
+          type: string
+          enum: [none, mild, moderate, severe]
+        solution:
+          type: string
+          description: Recommended treatment or action
+        additionalTips:
+          type: string
+      required:
+        - detected
+        - isHealthy
+        - healthPercent
+        - condition
+        - severity
+        - solution
