@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "wouter";
+import { useSearch } from "wouter";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { api, type Product, type Category } from "@/lib/api";
 import { useLang } from "@/contexts/LanguageContext";
@@ -9,17 +9,22 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 export default function Products() {
-  const [location] = useLocation();
-  const params = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-  const initialCategory = params.get("category") || "all";
+  const search_str = useSearch();
+  const urlCategory = new URLSearchParams(search_str).get("category") || "all";
 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const [activeCategory, setActiveCategory] = useState(urlCategory);
   const [inStockOnly, setInStockOnly] = useState(false);
   const { t } = useLang();
+
+  // Sync active category whenever URL query param changes
+  useEffect(() => {
+    setActiveCategory(urlCategory);
+    setSearch("");
+  }, [urlCategory]);
 
   useEffect(() => {
     api.categories().then(setCategories).catch(() => {});
