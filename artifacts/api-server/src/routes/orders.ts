@@ -60,8 +60,24 @@ router.get("/orders", requireAuth, async (req: AuthRequest, res): Promise<void> 
   })));
 });
 
+function getShippingFee(loc: string, method: string): number {
+  const zones: Record<string, number> = {
+    "Karnataka": 40, "Tamil Nadu": 40, "Kerala": 40, "Andhra Pradesh": 40, "Telangana": 40,
+    "Maharashtra": 60, "Gujarat": 60, "Goa": 60, "Rajasthan": 60,
+    "Madhya Pradesh": 70, "Chhattisgarh": 70,
+    "Delhi": 80, "Uttar Pradesh": 80, "Haryana": 80, "Punjab": 80,
+    "Himachal Pradesh": 80, "Uttarakhand": 80, "Chandigarh": 80,
+    "Jammu & Kashmir": 120, "Ladakh": 140,
+    "West Bengal": 100, "Odisha": 100, "Bihar": 100, "Jharkhand": 100,
+    "Assam": 160, "Manipur": 160, "Meghalaya": 160, "Mizoram": 160,
+    "Nagaland": 160, "Tripura": 160, "Arunachal Pradesh": 160, "Sikkim": 160,
+  };
+  const base = zones[loc] ?? 80;
+  return method === "cod" ? base + 50 : base;
+}
+
 router.post("/orders", requireAuth, async (req: AuthRequest, res): Promise<void> => {
-  const { paymentMethod, address, phone } = req.body;
+  const { paymentMethod, address, phone, location } = req.body;
   if (!paymentMethod || !address || !phone) {
     res.status(400).json({ error: "Payment method, address and phone required" });
     return;
@@ -89,7 +105,7 @@ router.post("/orders", requireAuth, async (req: AuthRequest, res): Promise<void>
 
   const totalAmount = cartItems.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
   const discount = paymentMethod === "online" ? totalAmount * 0.05 : 0;
-  const shippingFee = paymentMethod === "cod" ? 50 : 0;
+  const shippingFee = getShippingFee(location || "", paymentMethod);
   const finalAmount = totalAmount - discount + shippingFee;
 
   const [order] = await db.insert(ordersTable).values({
@@ -101,7 +117,7 @@ router.post("/orders", requireAuth, async (req: AuthRequest, res): Promise<void>
     paymentMethod: paymentMethod as "cod" | "online",
     paymentStatus: "pending",
     orderStatus: "placed",
-    address,
+    address: location ? `${address} [${location}]` : address,
     phone,
   }).returning();
 
@@ -115,11 +131,13 @@ router.post("/orders", requireAuth, async (req: AuthRequest, res): Promise<void>
 
   await db.insert(orderItemsTable).values(orderItems);
 
-  // Reduce stock
+  // Reduce stock — keep decrementing even past zero to track demand overflow
   for (const item of cartItems) {
-    const newStock = Math.max(0, (item.stock || 0) - item.quantity);
-    const stockStatus = newStock === 0 ? "out_of_stock" : newStock <= 10 ? "limited" : "in_stock";
-    await db.update(productsTable).set({ stock: newStock, stockStatus: stockStatus as "in_stock" | "limited" | "out_of_stock" }).where(eq(productsTable.id, item.productId!));
+    const newStock = (item.stock || 0) - item.quantity;
+    const stockStatus = newStock <= 0 ? "out_of_stock" : newStock <= 10 ? "limited" : "in_stock";
+    await db.update(productsTable)
+      .set({ stock: newStock, stockStatus: stockStatus as "in_stock" | "limited" | "out_of_stock" })
+      .where(eq(productsTable.id, item.productId!));
   }
 
   // Clear cart

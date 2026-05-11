@@ -69,7 +69,7 @@ export const api = {
   // Orders
   orders: () => request<Order[]>("GET", "/orders"),
   order: (id: number) => request<OrderDetail>("GET", `/orders/${id}`),
-  createOrder: (data: { paymentMethod: string; address: string; phone: string }) => request<Order>("POST", "/orders", data),
+  createOrder: (data: { paymentMethod: string; address: string; phone: string; location: string }) => request<Order>("POST", "/orders", data),
   updateOrderStatus: (id: number, data: { orderStatus?: string; paymentStatus?: string }) =>
     request<Order>("PATCH", `/orders/${id}/status`, data),
 

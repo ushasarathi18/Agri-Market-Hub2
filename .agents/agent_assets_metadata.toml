@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "KFMCEIttmSpNtazeJpLev"
+uri = "file://agrimarket_changes.tar.gz"
+type = "unspecified"
+title = "AgriMarket Changes (3 files)"
